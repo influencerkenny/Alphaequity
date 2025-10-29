@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <title>Demo</title>
+    </head>
+    <body>
+        <h3>Simple initialization with default settings</h3>
+        <hr>
+        <canvas></canvas>
+        <div id="qr-reader" style="width: 600px"></div>
+        <hr>
+        <ul></ul>
+        <script src="../jquery.min.js"></script>
+        <script type="text/javascript" src="html5-qrcode.min.js"></script>
+    <script type="text/javascript">
+        function onScanSuccess(decodedText, decodedResult) {
+            alert('Code scanned = ' + decodedText, decodedResult);
+        }
+        var html5QrcodeScanner = new Html5QrcodeScanner(
+            "qr-reader", { fps: 10, qrbox: 250 });
+        html5QrcodeScanner.render(onScanSuccess);    
+    </script>
+    </body>
+</html>

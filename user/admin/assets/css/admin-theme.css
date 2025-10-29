@@ -1,0 +1,155 @@
+/* Red and White Theme for Admin Dashboard */
+aside.main-sidebar.sidebar-dark-navy{
+  color: #ffffff !important;
+  background-color: #dc3545;
+  background-image: linear-gradient(80deg, #dc3545 50%, #c82333 20%);
+  border-right: 2px solid #dc3545;
+  margin-right: 30px !important;
+}
+nav.main-header{
+  background-color: #dc3545;
+  background-image: linear-gradient(316deg, #dc3545 40%, #c82333 60%);
+  color: #ffffff !important;
+}
+nav li a{
+  color: #ffffff !important;
+  font-size: 16px !important;
+}
+.bg-card-1{
+  background-color: #dc3545;
+  background-image: linear-gradient(180deg, #dc3545 50%, #c82333 50%);
+  color: #ffffff;
+}
+.bg-card-2{
+  background-color: #ffffff;
+  background-image: linear-gradient(315deg, #ffffff 100%, #f8f9fa 0%);
+  color: #dc3545;
+  text-align: left !important;
+  border: 2px solid #dc3545;
+}
+.bg-card-3{
+  background-color: #dc3545;
+  color: #ffffff;
+  background-image: linear-gradient(180deg, #dc3545 100%, #c82333 0%);
+}
+aside.main-sidebar li a.active{
+  background-color: #c82333 !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+.card-title.title{
+  border-bottom: 3px solid #dc3545;
+  padding-bottom: 3px;
+  color: #dc3545 !important;
+}
+/* Sidebar link colors */
+aside.main-sidebar li a,
+aside.main-sidebar .nav-link,
+aside.main-sidebar .nav-item a,
+aside.main-sidebar ul li a,
+aside.main-sidebar .nav-sidebar .nav-link,
+aside.main-sidebar .nav-sidebar .nav-item a{
+  color: #ffffff !important;
+}
+aside.main-sidebar li a:hover,
+aside.main-sidebar .nav-link:hover,
+aside.main-sidebar .nav-item a:hover,
+aside.main-sidebar ul li a:hover,
+aside.main-sidebar .nav-sidebar .nav-link:hover,
+aside.main-sidebar .nav-sidebar .nav-item a:hover{
+  color: #000000 !important;
+  background-color: #ffffff !important;
+}
+/* Ensure all sidebar text is white */
+aside.main-sidebar,
+aside.main-sidebar *,
+aside.main-sidebar .nav-link,
+aside.main-sidebar .nav-item,
+aside.main-sidebar ul,
+aside.main-sidebar li{
+  color: #ffffff !important;
+}
+/* Override any inherited colors */
+aside.main-sidebar .nav-link:not(.active){
+  color: #ffffff !important;
+}
+/* Force white color for all sidebar elements */
+.main-sidebar .nav-sidebar .nav-link,
+.main-sidebar .nav-sidebar .nav-item .nav-link,
+.main-sidebar .nav-sidebar .nav-item a,
+.main-sidebar .nav-sidebar .nav-item span,
+.main-sidebar .nav-sidebar .nav-item i,
+.main-sidebar .nav-sidebar .nav-item .nav-icon,
+.main-sidebar .nav-sidebar .nav-item .nav-text{
+  color: #ffffff !important;
+}
+/* Hover states for all sidebar elements */
+.main-sidebar .nav-sidebar .nav-link:hover,
+.main-sidebar .nav-sidebar .nav-item .nav-link:hover,
+.main-sidebar .nav-sidebar .nav-item a:hover,
+.main-sidebar .nav-sidebar .nav-item span:hover,
+.main-sidebar .nav-sidebar .nav-item i:hover,
+.main-sidebar .nav-sidebar .nav-item .nav-icon:hover,
+.main-sidebar .nav-sidebar .nav-item .nav-text:hover{
+  color: #000000 !important;
+  background-color: #ffffff !important;
+}
+/* Ultimate override for sidebar text - this should work */
+.main-sidebar .nav-sidebar .nav-item .nav-link,
+.main-sidebar .nav-sidebar .nav-item .nav-link span,
+.main-sidebar .nav-sidebar .nav-item .nav-link i,
+.main-sidebar .nav-sidebar .nav-item .nav-link .nav-icon,
+.main-sidebar .nav-sidebar .nav-item .nav-link .nav-text,
+.main-sidebar .nav-sidebar .nav-item .nav-link .nav-label{
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+.main-sidebar .nav-sidebar .nav-item .nav-link:hover,
+.main-sidebar .nav-sidebar .nav-item .nav-link:hover span,
+.main-sidebar .nav-sidebar .nav-item .nav-link:hover i,
+.main-sidebar .nav-sidebar .nav-item .nav-link:hover .nav-icon,
+.main-sidebar .nav-sidebar .nav-item .nav-link:hover .nav-text,
+.main-sidebar .nav-sidebar .nav-item .nav-link:hover .nav-label{
+  color: #000000 !important;
+  background-color: #ffffff !important;
+}
+/* Additional hover styling for better coverage */
+aside.main-sidebar li:hover a,
+aside.main-sidebar li:hover span,
+aside.main-sidebar li:hover i,
+aside.main-sidebar li:hover .nav-icon,
+aside.main-sidebar li:hover .nav-text,
+aside.main-sidebar li:hover .nav-label{
+  color: #000000 !important;
+  background-color: #ffffff !important;
+}
+/* Force hover on all sidebar elements */
+.main-sidebar .nav-sidebar .nav-item:hover *{
+  color: #000000 !important;
+}
+.main-sidebar .nav-sidebar .nav-item:hover{
+  background-color: #ffffff !important;
+}
+/* Additional Red and White Theme Styling */
+.btn-primary, .btn-primary:hover, .btn-primary:focus, .btn-primary:active{
+  background-color: #dc3545 !important;
+  border-color: #dc3545 !important;
+  color: #ffffff !important;
+}
+.text-primary{ color: #dc3545 !important; }
+.bg-primary{ background-color: #dc3545 !important; }
+.border-primary{ border-color: #dc3545 !important; }
+.badge-primary{ background-color: #dc3545 !important; color: #ffffff !important; }
+.alert-primary{ background-color: #f8d7da !important; border-color: #dc3545 !important; color: #721c24 !important; }
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link{ background-color: #dc3545 !important; color: #ffffff !important; }
+.nav-pills .nav-link{ color: #dc3545 !important; }
+.nav-pills .nav-link:hover{ background-color: #f8d7da !important; color: #dc3545 !important; }
+.table-primary, .table-primary > th, .table-primary > td{ background-color: #f8d7da !important; color: #721c24 !important; }
+.table-primary th, .table-primary td, .table-primary thead th, .table-primary tbody + tbody{ border-color: #dc3545 !important; }
+.progress-bar{ background-color: #dc3545 !important; }
+.custom-control-input:checked ~ .custom-control-label::before{ background-color: #dc3545 !important; border-color: #dc3545 !important; }
+.custom-switch .custom-control-input:checked ~ .custom-control-label::after{ background-color: #dc3545 !important; }
+.form-control:focus{ border-color: #dc3545 !important; box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important; }
+.page-link{ color: #dc3545 !important; }
+.page-link:hover{ color: #c82333 !important; background-color: #f8d7da !important; border-color: #dc3545 !important; }
+.page-item.active .page-link{ background-color: #dc3545 !important; border-color: #dc3545 !important; color: #ffffff !important; }

@@ -1,0 +1,29 @@
+RewriteEngine On
+
+# Redirect root to index.php (main homepage)
+RewriteRule ^$ index.php [L]
+
+# Redirect signup to register
+RewriteRule ^signup/?$ register.php [L]
+
+# Redirect admin-login to admin-login.php
+RewriteRule ^admin-login/?$ admin-login.php [L]
+
+# Handle frontend assets first
+RewriteRule ^frontend/assets/(.*)$ frontend/assets/$1 [L]
+
+# Handle frontend routes
+RewriteRule ^frontend/(.*)$ frontend/$1 [L]
+
+# Handle user routes
+RewriteRule ^user/(.*)$ user/$1 [L]
+
+# Handle signup routes
+RewriteRule ^signup/(.*)$ signup/$1 [L]
+
+# Handle root assets
+RewriteRule ^assets/(.*)$ assets/$1 [L]
+RewriteRule ^css/(.*)$ css/$1 [L]
+RewriteRule ^js/(.*)$ js/$1 [L]
+RewriteRule ^fonts/(.*)$ fonts/$1 [L]
+RewriteRule ^webfonts/(.*)$ webfonts/$1 [L]

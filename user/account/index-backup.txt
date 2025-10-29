@@ -1,0 +1,1524 @@
+<?php 
+  $res=array();
+  require_once('../admin/conf/config.inc.php');
+  if(!isset($_SESSION['userid_id']) && !isset($_COOKIE['userid_id'])){ 
+    header('Location: ../');
+    exit(); 
+  }
+  
+  $userid=$_SESSION['userid_id'];
+
+  $sqlu=$cons->query("SELECT users.*, 
+    (SELECT currency_code FROM currencies WHERE id=users.currency) AS currencycode, 
+    (SELECT rate FROM currencies WHERE id=users.currency) AS rate, 
+    (SELECT country FROM countries WHERE id=users.country) AS county,  
+    (SELECT state FROM states WHERE id=users.state) AS province,  
+    (SELECT city FROM cities WHERE id=users.city) AS town  
+    FROM users WHERE md5(id)='$userid'");
+  $rowu=$sqlu->fetch_object();
+
+  if($sqlu->num_rows === 0){
+    header('Location: ../');
+    exit();
+  }
+
+  //UNVERIFIED ACCOUNT
+  if((int)$rowu->email_verified == 0){
+    header('Location: ../verify?email='.lower($rowu->email));
+    exit();
+  }
+
+  /////////////////complete profile
+  if((int)$rowu->status == 0){
+    require_once ('complete-signup.php');
+  }
+  elseif(empty($rowu->passport) || is_null($rowu->passport)){
+    require_once ('upload-signup-photo.php');
+  }
+  else{
+    /////////////MODULE SETTINGS
+    $sqlb=$cons->query("SELECT * FROM beneficiaries WHERE userid='$rowu->userid'");
+    $numb=$sqlb->num_rows;
+
+    //////////////CURRENCY RATE
+    $rate=1;
+
+    if((int)$default_currency != (int)$rowu->currency){
+        $rate = ((float)$default_rate / (float)$rowu->rate);
+    }
+
+
+
+    $sq2=$cons->query("SELECT * FROM deposits WHERE userid='$rowu->userid' AND status='0'");
+    $depo=$sq2->num_rows;
+
+    $sq3=$cons->query("SELECT * FROM requests WHERE userid='$rowu->userid' AND status='0'");
+    $requ=$sq3->num_rows;
+
+    $sq4=$cons->query("SELECT * FROM mailbox WHERE email='$rowu->email' AND mread='0' ORDER BY id DESC");
+    $row4=$sq4->fetch_object();
+    $unread=$sq4->num_rows;
+
+    if((int)$unread > 99){
+      $unread='99+';
+    }
+
+    $sq5=$cons->query("SELECT * FROM notifications WHERE userid='$rowu->userid' AND status='0'");
+    $unread5=$sq5->num_rows;
+
+    if((int)$unread5 > 99){
+      $unread5='99+';
+    }
+
+    //////////////LOAN
+    $sq6=$cons->query("SELECT * FROM loans WHERE userid='$rowu->userid' AND status='0'");
+    $loan=$sq6->fetch_object();
+    $loan_found=$sq6->num_rows;
+
+
+    $label=array();
+    $income=array();
+    $outcome=array();
+    $label[0]="0";
+    $income[0]="0";
+    $outcome[0]="0";
+
+    $sqlf=$cons->query("SELECT DISTINCT(DATE(created_at)) AS cdate  FROM transactions WHERE userid='$rowu->userid' AND DATE_FORMAT(created_at, '%Y-%m')=DATE_FORMAT(DATE(NOW()), '%Y-%m') ORDER BY id ASC") or die($cons->error);
+    $r=0;
+    while($rofn=$sqlf->fetch_object()){
+      /////incomes
+      $sqe=$cons->query("SELECT SUM(amount) AS income FROM transactions WHERE operation_type='1' AND userid='$rowu->userid' AND DATE(created_at) = '$rofn->cdate'");
+      $roc=$sqe->fetch_object();
+      $income[]=$roc->income;
+
+      //////////transfer
+      $sqe2=$cons->query("SELECT SUM(amount + charges) AS outcome FROM transactions WHERE operation_type='2' AND userid='$rowu->userid' AND DATE(created_at) = '$rofn->cdate'");
+      $roc2=$sqe2->fetch_object();
+      $outcome[]=$roc2->outcome;
+
+      $label[]=date('d/m/Y', strtotime($rofn->cdate));
+      $r++;
+    }
+
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="author" content="Suly Digitals">
+  <meta name="description" content="<?=$sitedesc?>">
+  <meta name="keywords" content="<?=$sitekeywords?>">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><?=$sitename?> | Dashboard</title>
+
+  <!-- Google Font: Source Sans Pro -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="../assets/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/animate.css">
+   <!-- DataTables -->
+  <link rel="stylesheet" href="../assets/css/dataTables.bootstrap4.min.css">
+  <link rel="stylesheet" href="../assets/css/responsive.bootstrap4.min.css">
+  <link rel="stylesheet" href="../assets/css/buttons.bootstrap4.min.css">
+<!-- normalize CSS
+    ============================================ -->
+    <!-- <link rel="stylesheet" href="../assets/css/bootstrap-table.css">
+    <link rel="stylesheet" href="../assets/css/bootstrap-editable.css">  --> 
+
+  <!-- Ionicons -->
+  <link rel="stylesheet" href="https://code.ionicframework.com/ionicons/2.0.1/css/ionicons.min.css">
+  <!-- Tempusdominus Bootstrap 4 -->
+  <link rel="stylesheet" href="../assets/css/tempusdominus-bootstrap-4.min.css">
+  <!-- iCheck -->
+  <link rel="stylesheet" href="../assets/css/icheck-bootstrap.min.css">
+  <!-- overlayScrollbars -->
+  <link rel="stylesheet" href="../assets/css/OverlayScrollbars.min.css">
+ <!-- Select2 -->
+  <link rel="stylesheet" href="../assets/css/select2.min.css">
+  <link rel="stylesheet" href="../assets/css/select2-bootstrap4.min.css">
+   <!-- TOASTR  -->
+  <link rel="stylesheet" type="text/css" href="../assets/css/iziToast.min.css">
+
+  <!-- BS Stepper -->
+  <link rel="stylesheet" href="../assets/css/bs-stepper.min.css">
+  
+  <!-- Daterange picker -->
+  <link rel="stylesheet" href="../assets/css/daterangepicker.css">
+  <!-- summernote -->
+  <link rel="stylesheet" href="../assets/js/summernote/summernote-bs4.min.css">
+  <!-- Theme style -->
+  <link rel="stylesheet" href="../assets/css/adminlte.min.css">
+  <style type="text/css">
+    .img-user{
+       width: 80px !important; 
+       height: 80px !important;
+    }
+
+    .h-40{
+      height: 40px !important;
+    }
+  
+
+    /*body, .content-wrapper{
+      background-color: #f0ecfc;
+      background-image: linear-gradient(315deg, #f0ecfc 0%, #b676b1 74%);
+      
+      padding-bottom: 50px !important;
+    }*/
+
+    .content-wrapper h1, .content-wrapper li.breadcrumb-item, .content-wrapper li.breadcrumb-item a{
+      text-shadow: 1px 2px 0px outset !important;
+      color: #b676b1 !important;
+      text-transform: uppercase;
+    }
+
+    .content-wrapper h1{
+      font-weight: normal;
+      font-size: 36px !important;
+    }
+
+    aside.sidebar-dark-orange{
+      color: #ffffff !important;
+      background-color: #2e182c;
+      background-image: linear-gradient(180deg, #2e182c 20%, #b676b1 100%);
+      border-right: 2px solid #2e182c;
+      margin-right: 30px !important;
+    }
+
+    nav.main-header{
+      background-color: #2e182c;
+      background-image: linear-gradient(316deg, #2e182c 0%, #2e182c 74%);
+      color: #ffffff !important;
+    }
+
+    nav li a{
+      color: #efefef !important;
+      font-size: 16px !important;
+    }
+
+    .bg-card-1{
+      background-color: #2e182c;
+      background-image: linear-gradient(180deg, #2e182c 20%, #b676b1 100%);
+    }
+
+    .bg-card-2{
+      background-color: #2876f9;
+      background-image: linear-gradient(315deg, #2876f9 0%, #6d17cb 74%);
+    }
+
+    .card, .card input, .card select, .card select.selectbs4{
+      /*background: none !important;*/
+      color: #2e182c !important;
+    }
+
+
+    aside.main-sidebar li.nav-item a:hover{
+      background-color: #b676b1 !important;
+      color: #f0ecfc !important;
+      font-weight: 900 !important;
+      text-transform: uppercase;
+    }
+
+    aside.main-sidebar li a.active{
+      background-color: #b676b1 !important;
+      color: #2e182c !important;
+      font-weight: bold !important;
+      text-transform: uppercase;
+    }
+
+
+</style>
+
+
+  <!-- jQuery -->
+  <script src="../assets/js/jquery.min.js"></script>
+  <!-- jQuery UI 1.11.4 -->
+  <script src="../assets/js/jquery-ui.min.js"></script>
+  <!-- Resolve conflict in jQuery UI tooltip with Bootstrap tooltip -->
+  <script>
+    $.widget.bridge('uibutton', $.ui.button)
+  </script>
+  <!-- Bootstrap 4 -->
+  <script src="../assets/js/bootstrap.bundle.min.js"></script>
+  <!-- TOASTR -->
+  <script src="../assets/js/jquery.numberonly.min.js"></script>
+  <script type="text/javascript" src="../assets/js/iziToast.min.js"></script>
+
+  <script type="text/javascript">
+    "use strict";
+    function notify(status,message) {
+        iziToast[status]({
+            message: message,
+            position: "topRight"
+        });
+    }
+  </script>
+
+
+</head>
+<body class="hold-transition sidebar-mini layout-fixed layout-navbar-fixed layout-footer-fixed text-sm">
+  <input type="hidden" id="__token" value="<?=md5($rowu->id)?>">
+
+<div class="wrapper">
+
+  <!-- Preloader -->
+  <div class="preloader flex-column justify-content-center align-items-center" style="background: rgba(0,0,0, 0.5); transition: opacity .25s, font-size .5s .25s, margin .5s .25s, padding .5s .25s;">
+    <i class="ion ion-load-c fa-spin fa-5x"></i>
+    <!-- <img class="animation__wobble"fas fa-sync-alt src="../assets/img/AdminLTELogo.png" alt="" height="60" width="60"> -->
+  </div>
+
+  <?php if($req !== 'signout'){?>
+    <!-- Navbar -->
+    <nav class="main-header navbar navbar-expand navbar-dark navbar-light">
+      <ul class="navbar-nav">
+        <li class="nav-item">
+          <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-bars"></i></a>
+        </li>
+        
+        <li class="nav-item">
+          <a class="nav-link" data-widget="fullscreen" href="#" role="button" title="Full Screen">
+            <i class="fas fa-expand-arrows-alt"></i>
+          </a>
+        </li>
+      </ul>
+
+      <!-- Right navbar links -->
+      <ul class="navbar-nav ml-auto">
+        <li class="nav-item">
+          <a class="nav-link" data-widget="navbar-search" href="#" role="button">
+            <i class="fas fa-search"></i>
+          </a>
+          <div class="navbar-search-block">
+            <form class="form-inline">
+              <div class="input-group input-group-sm">
+                <input class="form-control form-control-navbar" type="search" placeholder="Search" aria-label="Search" required="required">
+                <div class="input-group-append">
+                  <button class="btn btn-navbar" type="submit">
+                    <i class="fas fa-search"></i>
+                  </button>
+                  <button class="btn btn-navbar" type="button" data-widget="navbar-search">
+                    <i class="fas fa-times"></i>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </li>
+
+        <!-- Messages Dropdown Menu -->
+        <li class="nav-item dropdown">
+          <a class="nav-link" data-toggle="dropdown" href="#">
+            <i class="far fa-comments"></i>
+            <span class="badge badge-danger navbar-badge"><?=$unread?></span>
+          </a>
+          <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
+            <?php 
+            $sqm=$cons->query("SELECT mailbox.*, (SELECT fullname FROM users WHERE email=mailbox.email_from) AS uname, (SELECT passport FROM users WHERE email=mailbox.email_from) AS photo FROM mailbox WHERE mread='0' AND email='$rowu->email' ORDER BY id DESC LIMIT 5");
+            $p=0;
+            while($rom=$sqm->fetch_object()){ 
+              if(!empty($rom->photo) && !is_null($rom->photo)){
+                $photo='<img src="../assets/img/users/'.$rom->photo.'" alt="" class="img-size-50 mr-3 img-circle" style="height: 50px; width: 50px;">';
+              }
+              else{
+                //$photo='<span class="img-circle mr-3 img-size-50"><i class="fas fa-user-circle-alt"style="font-size: 50px;"></i></span>';
+                $photo='<img src="../assets/img/users/avatar.png" alt="" class="img-size-50 mr-3 img-circle" style="height: 50px; width: 50px;">';
+              }
+            ?>
+              <!-- Message Start -->
+              <a href="./mailbox?readmail&ref=<?=$rom->id?>" class="dropdown-item">
+                <div class="media">
+                  <?=$photo?>
+                  <div class="media-body">
+                    <h3 class="dropdown-item-title">
+                      <?=sentence(abbr($rom->uname))?>
+                      <!-- <span class="float-right text-sm text-danger"><i class="fas fa-star"></i></span> -->
+                    </h3>
+                    <p class="text-sm"><?=truncateText($rom->subject,24)?></p>
+                    <p class="text-sm text-muted"><i class="far fa-clock mr-1"></i> <?=formatOutput($rom->mdatetime)?></p>
+                  </div>
+                </div>
+              </a>
+              <!-- Message End -->
+              <div class="dropdown-divider"></div>
+            <?php 
+              $p++;
+            }
+
+            if($p == 0){
+            ?>
+              <div class="dropdown-divider"></div>
+            <?php 
+            }
+            ?>
+            <a href="./mailbox" class="dropdown-item dropdown-footer">See All Messages</a>
+          </div>
+        </li>
+
+
+        <li class="nav-item dropdown">
+          <a class="nav-link" data-toggle="dropdown" href="#">
+            <i class="far fa-bell"></i>
+            <span class="badge badge-warning navbar-badge"><?=(((int)$unread5 + (int)$unread) > 0?((int)$unread5 + (int)$unread):'0')?></span>
+          </a>
+          <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
+            <?php if(((int)$unread5 + (int)$unread) > 0){?>
+              <span class="dropdown-item dropdown-header"><?=($unread5 + $unread)?> Notification<?=(((int)$unread5 + (int)$unread) > 0?'s':'')?></span>
+
+              <?php if((int)$unread> 0){?>
+                <div class="dropdown-divider"></div>
+                <a href="./mailbox" class="dropdown-item">
+                  <i class="fas fa-envelope mr-2"></i> <?=$unread.' New Message'.((int)$unread > 0?'s':'')?>
+                  <span class="float-right text-muted text-sm"><?=((int)$unread > 0?formatOutput($row4->mdatetime):'')?></span>
+                </a>
+              <?php  
+                }
+
+                $sq6=$cons->query("SELECT DISTINCT(note_type) AS ntype, (SELECT created_at FROM notifications WHERE note_type=ntype ORDER BY created_at DESC LIMIT 1) AS date_time FROM notifications WHERE userid='$rowu->userid' AND status='0' ORDER BY note_type ASC");
+                $r=0;
+                while($row6 = $sq6->fetch_object()){
+                  $sq7=$cons->query("SELECT COUNT(id) AS tot FROM notifications WHERE userid='$rowu->userid' AND status='0' AND note_type='$row6->ntype'");
+                  $row7=$sq7->fetch_object();
+                  if((int)$row6->ntype == 1){
+                    $note='New Transfer'.((int)$row7->tot > 0?'s':'');
+                    $icon='fas fas fa-route';
+                  }
+                  elseif((int)$row6->ntype == 2){
+                    $note='Deposit'.((int)$row7->tot > 0?'s':'');
+                    $icon='fas fa-wallet';
+                  }
+                  elseif((int)$row6->ntype == 3){
+                    $note='Fund Request'.((int)$row7->tot > 0?'s':'');
+                     $icon='fas fa-comment-dollar';
+                  }
+                  else{//if((int)$row6->ntype == 4){
+                    $note='Other'.((int)$row7->tot > 0?'s':'');
+                    $icon='fas fa-info-circle';
+                  }
+              ?>
+
+              <div class="dropdown-divider"></div>
+              <a href="./notifications?ref=<?=$row6->ntype?>" class="dropdown-item">
+                <i class="<?=$icon?> mr-2"></i> <?=$row7->tot.' '.$note?>
+                <span class="float-right text-muted text-sm"><?=formatOutput($row6->date_time)?></span>
+              </a>
+              <?php 
+              }
+            }
+            else{
+            ?>
+              <div class="text-center dropdown-item">
+                <i class="fas fa-info-circle mr-1"></i> No Notification!
+              </div>
+            <?php
+            }
+            ?>
+            <div class="dropdown-divider"></div>
+            <a href="./notifications" class="dropdown-item dropdown-footer">See All Notifications</a>
+          </div>
+        </li>
+
+
+        <li class="nav-item dropdown user-menu">
+          <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">
+            <?php if(!is_null($rowu->passport) && !empty($rowu->passport)){?>
+              <img class="img-circle elevation-2" src="../assets/img/users/<?=$rowu->passport?>" alt="User" style="height:24px; width:24px;">
+            <?php }else{?>
+              <img class="img-circle elevation-2" style="height:24px; width:24px;" src="../assets/img/users/avatar.png" alt="User">
+            <?php }?>
+            <span class="d-none d-md-inline"><?=explode(' ', $rowu->fullname)[1]?></span>
+          </a>
+
+          <ul class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
+            <!-- User image -->
+            <li class="user-header bg-primary">
+              <?php if(!is_null($rowu->passport) && !empty($rowu->passport)){?>
+                <img class="img-circle elevation-2" src="../assets/img/users/<?=$rowu->passport?>" alt="User" style="height:100px; width:100px;">
+              <?php }else{?>
+                <img class="img-circle elevation-2" style="height:100px; width:100px;" src="../assets/img/users/avatar.png" alt="User">
+              <?php }?>
+
+              <p>
+                <?=abbr($rowu->fullname)?>
+                <small>Member since <?=date('F, Y', strtotime($rowu->created_at))?></small>
+              </p>
+            </li>
+
+            <li class="user-body">
+              <div class="row">
+                <div class="col-5 text-center">
+                  <a href="./change-password"><i class="fas fa-key"></i> Password</a>
+                </div>
+                <div class="col-4 text-center">
+                  <a href="./transfer-pin"><i class="fas fa-lock"></i> PIN</a>
+                </div>
+                <div class="col-3 text-center">
+                  <a href="./2fa"><i class="fas fa-user-circle"></i> 2FA</a>
+                </div>
+              </div>
+            </li>
+
+            <li class="user-footer">
+              <a href="./profile" class="btn btn-default btn-flat"><i class="fas fa-user-circle mr-2"></i> Profile</a>
+              <a href="./signout" class="btn btn-default btn-flat float-right"> Sign out <i class="fas fa-sign-out-alt text-danger ml-2"></i></a>
+            </li>
+          </ul>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" data-widget="control-sidebar" data-controlsidebar-slide="true" href="#" role="button">
+            <i class="fas fa-th-large"></i>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <!-- /.navbar -->
+
+    <!-- Main Sidebar Container -->
+    <aside class="main-sidebar sidebar-dark-orange">
+      <!-- Sidebar -->
+      <div class="sidebar ml-0 pl-0">
+        <a href="./" class="brand-link text-center">
+          <span class="brand-text font-weight-light"><?=$sitetitle?></span>
+        </a>
+        <!-- Sidebar user panel (optional) -->
+        <div class="user-panel mt-3 pb-3 mb-3 text-center">
+          <div class="image w-100 d-block">
+            <?php if(!is_null($rowu->passport) && !empty($rowu->passport)){?>
+              <img class="img-circle elevation-4 img-user" src="../assets/img/users/<?=$rowu->passport?>" alt="User profile picture" style="height:150px; width:150px;">
+            <?php }else{?>
+              <img class="img-circle elevation-4 img-user" style="height:150px; width:150px;" src="../assets/img/users/avatar.png" alt="User profile picture">
+            <?php }?>
+          </div>
+          <!-- <div class="info">
+            <a href="./profile" class="d-block"><?=abbr(upper($rowu->fullname))?></a>
+          </div> -->
+        </div>
+
+        <!-- Sidebar Menu -->
+        <nav class="mt-2 mb-4">
+          <ul class="nav nav-pills nav-sidebar flex-column nav-child-indent nav-flat nav-compact" data-widget="treeview" role="menu" data-accordion="false">
+            <li class="nav-item text-sm">
+              <a href="./" class="nav-link <?=($req==''?'active':'')?>">
+                <i class="nav-icon fas fa-tachometer-alt"></i>
+                <p>
+                  DASHBOARD 
+                </p>
+              </a>
+            </li>
+
+            <?php 
+            /////////////MODULE SETTINGS
+            $module_trasfer=false; $module_deposit=false; $module_request=false; $module_bill=false;
+            $sqlm=$cons->query("SELECT * FROM module_settings WHERE users_role=(SELECT user_role FROM users WHERE id='$rowu->id')");
+            while($rowm=$sqlm->fetch_object()){
+
+            if((int)$rowm->module_code==4 && (int)$rowm->status == 1){
+              $module_trasfer=true;
+              ?>
+              <li class="nav-item text-sm">
+                <a href="./transfer" class="nav-link <?=($req=='transfer'?'active':'')?>">
+                  <i class="nav-icon fas fa-paper-plane"></i>
+                  <p class="title">
+                    Send Money
+                  </p>
+                </a>
+              </li>
+              <?php }
+
+              /*if((int)$rowm->module_code==1 && (int)$rowm->status == 1){
+              $module_deposit=true;
+              ?>
+              <li class="nav-item text-sm">
+                <a href="./deposit" class="nav-link <?=($req=='deposit'?'active':'')?>">
+                  <i class="nav-icon fas fa-wallet"></i>
+                  <p>
+                    Funding
+                  </p>
+                </a>
+              </li>
+              <?php }*/
+
+              if((int)$rowm->module_code==3 && (int)$rowm->status == 1){
+              $module_request=true;
+              ?>
+              <li class="nav-item text-sm">
+                <a href="./request-fund" class="nav-link <?=($req=='request-fund'?'active':'')?>">
+                  <i class="nav-icon fas fa-comment-dollar"></i>
+                  <p>
+                    Request Funds
+                  </p>
+                </a>
+              </li>
+              <?php }
+
+              if((int)$rowm->module_code==2 && (int)$rowm->status == 1){
+              $module_bill=true;
+              ?>
+              <li class="nav-item text-sm">
+                <a href="./" class="nav-link <?=($req=='paybill'?'active':'')?>">
+                  <i class="nav-icon fas fa-hand-holding-usd"></i>
+                  <p>
+                    Pay Bill
+                    <span class="right badge text-primary font-weight-normal">Coming Soon!!!</span>
+                  </p>
+                </a>
+              </li>
+              <?php }
+            }
+            ?>
+
+
+            <li class="nav-item text-sm">
+              <a href="./wire-transfer" class="nav-link <?=($req=='wire-transfer'?'active':'')?>">
+                <i class="nav-icon fas fa-route"></i>
+                <p class="title">
+                  Wire Transfer
+                </p>
+              </a>
+            </li>
+
+            <li class="nav-item text-sm">
+              <a href="./mobile-payment" class="nav-link <?=($req=='mobile-payment'?'active':'')?>">
+                <i class="nav-icon fas fa-mobile"></i>
+                <p>
+                  Mobile Payment
+                </p>
+              </a>
+            </li>
+
+            <li class="nav-item text-sm">
+              <a href="./exchange-money" class="nav-link <?=($req=='exchange-money'?'active':'')?>">
+                <i class="nav-icon fas fa-exchange-alt"></i>
+                <p>
+                  Exchange Money
+                </p>
+              </a>
+            </li>
+
+            <li class="nav-item text-sm">
+              <a href="./qrcode" class="nav-link <?=($req=='qrcode'?'active':'')?>">
+                <i class="nav-icon fas fa-qrcode"></i>
+                <p>
+                  Qrcode
+                </p>
+              </a>
+            </li>
+
+            <li class="nav-item text-sm">
+              <a href="./mailbox" class="nav-link <?=(($req=='mailbox' || $req=='sent' || $req=='compose')?'active':'')?>">
+                <i class="nav-icon fas fa-envelope"></i>
+                <span class="right badge badge-danger img-circle"><?=$unread?></span>
+                <p>
+                  Inbox
+                </p>
+              </a>
+            </li>
+
+
+            <li class="nav-item text-sm <?=(($req=='view-loan' || $req=='apply-loan' || $req=='loan-calculator')?'menu-open':'')?>">
+              <a href="#" class="nav-link">
+                <i class="nav-icon fa fa-chart-pie"></i>
+                <p class="text-uppercase">
+                 Loan 
+                  <i class="fas fa-angle-left right"></i>
+                </p>
+              </a>
+              <ul class="nav nav-treeview has-treeview">
+                <li class="nav-item">
+                  <a href="./apply-loan" class="nav-link <?=($req=='apply-loan'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>Apply for Loan</p>
+                  </a>
+                </li>
+
+                <li class="nav-item">
+                  <a href="./view-loan" class="nav-link <?=($req=='view-loan'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <span class="right badge badge-danger img-circle">0</span>
+                    <p>My Loans</p>
+                  </a>
+                </li>
+
+                <li class="nav-item">
+                  <a href="./loan-calculator" class="nav-link <?=($req=='loan-calculator'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>Loan Calculator</p>
+                  </a>
+                </li>
+              </ul>
+            </li>
+
+
+
+            <li class="nav-item text-sm <?=(($req=='view-investment' || $req=='new-investment')?'menu-open':'')?>">
+              <a href="#" class="nav-link">
+                <i class="nav-icon fas fa-hand-holding-usd"></i>
+                <p class="text-uppercase">
+                 Investment 
+                  <i class="fas fa-angle-left right"></i>
+                </p>
+              </a>
+              <ul class="nav nav-treeview has-treeview pl-3">
+                <li class="nav-item">
+                  <a href="./new-investment" class="nav-link <?=($req=='new-investment'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>New Investment</p>
+                  </a>
+                </li>
+
+                <li class="nav-item">
+                  <a href="./view-investment" class="nav-link <?=($req=='view-investment'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <span class="right badge badge-danger img-circle">0</span>
+                    <p>My Investment</p>
+                  </a>
+                </li>
+              </ul>
+            </li>
+
+
+            <!-- <li class="nav-item text-sm">
+              <a href="./transactions" class="nav-link <?=($req=='./transactions'?'active':'')?>">
+                <i class="nav-icon fas fa-chart-line"></i>
+                <p>
+                  TRANSACTION HISTORY
+                </p>
+              </a>
+            </li> -->
+
+            <li class="nav-item text-sm <?=(($req=='beneficiaries' || $req=='transaction-logs' || $req=='pending-deposit' || $req=='pending-request' || $req=='login-history' || $req=='view-request' || $req=='view-deposit')?'menu-open':'')?>">
+              <a href="#" class="nav-link">
+                <i class="nav-icon fa fa-chart-pie"></i>
+                <span class="badge badge-danger right img-circle"><?=((($requ + $depo) > 9)?'9+':($requ + $depo))?></span>
+                <p class="text-uppercase">
+                 REPORT 
+                  <i class="fas fa-angle-left right"></i>
+                </p>
+              </a>
+              <ul class="nav nav-treeview has-treeview">
+                <?php if($module_request){?>
+                  <li class="nav-item">
+                    <a href="./view-request" class="nav-link <?=($req=='view-request'?'active':'')?>">
+                      <i class="ion ion-arrow-right-b nav-icon"></i>
+                      <span class="right badge badge-danger img-circle"><?=$requ?></span>
+                      <p>View Requests</p>
+                    </a>
+                  </li>
+                <?php }?>
+
+                <!-- <?php if($module_deposit){?>
+                  <li class="nav-item">
+                    <a href="./view-deposit" class="nav-link <?=($req=='view-deposit'?'active':'')?>">
+                      <i class="ion ion-arrow-right-b nav-icon"></i>
+                      <span class="right badge badge-danger img-circle"><?=$depo?></span>
+                      <p>View Deposits</p>
+                    </a>
+                  </li>
+                <?php }?> -->
+
+
+                <li class="nav-item">
+                  <a href="./transaction-logs" class="nav-link <?=($req=='transaction-logs'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>Account History</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="./beneficiaries" class="nav-link <?=($req=='beneficiaries'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>View Beneficiaries</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="./login-history" class="nav-link <?=($req=='login-history'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>Activity Logs</p>
+                  </a>
+                </li>
+              </ul>
+            </li>
+
+            <li class="nav-item text-sm <?=(($req=='change-password' || $req=='transfer-pin' || $req=='kyc' || $req=='2fa' || $req=='profile')?'menu-open':'')?>">
+              <a href="#" class="nav-link">
+                <i class="nav-icon fas fa-cogs mr-1"></i>
+                <p class="text-uppercase">
+                  SETTINGS
+                  <i class="right fas fa-angle-left"></i>
+                </p>
+              </a>
+              <ul class="nav nav-treeview">
+                <li class="nav-item">
+                  <a href="./profile" class="nav-link <?=($req=='profile'?'active':'')?>">
+                    <i class="nav-icon ion ion-person"></i>
+                    <p>
+                      Profile
+                    </p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="./kyc" class="nav-link <?=($req=='kyc'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>KYC</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="./transfer-pin" class="nav-link <?=($req=='transfer-pin'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>Transfer PIN</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="./2fa" class="nav-link <?=($req=='2fa'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>2FA Login</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="./change-password" class="nav-link <?=($req=='change-password'?'active':'')?>">
+                    <i class="ion ion-arrow-right-b nav-icon"></i>
+                    <p>Change Password</p>
+                  </a>
+                </li>
+              </ul>
+            </li>
+
+            <li class="nav-item text-sm">
+              <a href="./faq" class="nav-link <?=($req=='faq'?'active':'')?>">
+                <i class="nav-icon fas fa-question-circle"></i>
+                <p>
+                  FAQ
+                </p>
+              </a>
+            </li>
+
+            <li class="nav-item text-sm">
+              <a href="./signout" class="nav-link <?=($req=='signout'?'active':'')?>">
+                <i class="nav-icon fas fa-power-off"></i>
+                <p>
+                  Log Out
+                </p>
+              </a>
+            </li>
+
+          </ul>
+        </nav>
+        <!-- /.sidebar-menu -->
+      </div>
+      <!-- /.sidebar -->
+    </aside>
+
+    <!-- Content Wrapper. Contains page content -->
+    <div class="content-wrapper">
+      <?php
+
+      if($req !== './' && $req !== '' && !empty($req)){
+        include_once $req.'.php';
+      }
+      else{
+      ?>
+        <div class="content-header">
+          <div class="container-fluid">
+            <div class="row mb-2">
+              <div class="col-sm-6">
+                <h1 class="m-0">Dashboard</h1>
+              </div>
+              <div class="col-sm-6">
+                <ol class="breadcrumb float-sm-right">
+                  <li class="breadcrumb-item"><a href="./">Home</a></li>
+                  <li class="breadcrumb-item active">Dashboard</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main content -->
+        <section class="content">
+          <div class="container-fluid">
+            <div class="container">
+              <?php if(isset($_SESSION['alert'])){?>
+                  <div class="alert alert-success animated bounceIn">
+                    <button type="button" class="close" data-dismiss="alert"><i class="fas fa-times"></i></button>
+                    <i class="ion ion-ios-checkmark-outline"></i> <?=$_SESSION['alert']?>
+                  </div>
+              <?php unset($_SESSION['alert']);}?>
+
+
+              <div class="row mb-5">
+                <div class="col-lg-6 col-12">
+                  <h4>Overview</h4>
+
+                  <div class="small-box bg-card-1 p-4">
+                    <div class="inner">
+                      <div class="row">
+                        <div class="col-12">
+                          <div class="row">
+                            <div class="col-6">
+                              <div class="image w-100 d-block">
+                                <?php if(!is_null($rowu->passport) && !empty($rowu->passport)){?>
+                                  <img class="img-circle img-user" src="../assets/img/users/<?=$rowu->passport?>" alt="User profile picture">
+                                <?php }else{?>
+                                  <img class="img-circle img-user" style="height:100px; width:100px;" src="../assets/img/users/avatar.png" alt="User profile picture">
+                                <?php }?>
+                              </div>
+                            </div>
+
+                            <div class="col-6">
+                              <div class="d-block text-white">
+                                <span class="d-block" style="font-size: 18px;">Available Balance</span>
+                                <div class="lead" style="letter-spacing: -1.5px; font-family: sans-serif; font-size: 24px;">
+                                  <?=$currency_code?>
+                                  <span id="bal" class="bal <?=((int)$rowu->hide_balance == 0?'':'d-none')?>"><?=number_format(round(((float)$rowu->balance * (float)$rate),2),2)?></span>
+                                  <span id="balx" class="balx <?=((int)$rowu->hide_balance == 0?'d-none':'')?>" style="font-size: 16px; position: relative; top: -5px;"><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i></span>
+                                </div>
+
+                                <div class="d-block">
+                                  <div class="custom-control custom-switch custom-switch-off-secondary custom-switch-on-success">
+                                    <input type="checkbox" class="custom-control-input" id="hide-show" name="hide-show" <?=((int)$rowu->hide_balance == 0?'':'checked')?>>
+                                    <label class="custom-control-label font-weight-normal text-uppercase" for="hide-show" id="lblhide-show"> <?=((int)$rowu->hide_balance == 0?'HIDE':'SHOW')?></label>
+                                  </div>
+                                </div>
+
+                              </div>
+                            </div>
+                          </div>
+
+                        </div>
+
+                        <div class="col-12 text-white">
+                          <div class="row">
+                            <div class="col-6 mt-2">
+                              <div class="d-block text-white" style="font-size: 16px;">
+                                <?=abbr(upper($rowu->fullname))?>
+                                <span class="d-block mt-3" style="color: #edddeb; font-weight: bold;">Last Login</span>
+                                <span class="d-block"><?=$rowu->lastlogin?></span>
+                              </div>
+                            </div>
+
+                            <div class="col-6 pt-5">
+                              <span class="d-block" style="font-size: 16px;">Your IP Address</span>
+                              <div class="lead" style="letter-spacing: -1.5px; font-family: sans-serif; font-size: 24px;">
+                                <?php 
+                                  echo '<img src="http://api.hostip.info/flag.php?ip='.get_client_ip().'" style="width:38px;"> '.get_client_ip();
+                                ?>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-lg-6 col-12 mt-4">
+                  <div class="row">
+                    <div class="col-12 mb-3">
+                      <h5>
+                        Checking Account
+                        <a href="./transfer" class="float-right font-weight-bold" style="font-size: 16px;">Tranfer Fund</a>
+                      </h5>
+                      <div class="small-box pl-3 pr-3" style="background-color: #edddeb; color: #2e182c;">
+                        <div class="inner">
+                          <h6 class="justify-content-start align-items-center">
+                            <span class="fa-stack fa-sm">
+                              <i class="far fa-circle fa-stack-2x"></i>
+                              <i class="fas fa-lock fa-stack-1x" style="font-size: 14px;"></i>
+                            </span>
+
+                            <!-- <?='******'.substr($rowu->userid, strlen($rowu->userid)-4, 4)?> -->
+                            <?=$rowu->userid?>
+                          </h6>
+
+                          <div class="justify-content-start align-items-center lead pl-2" style="letter-spacing: -1.3px; font-family: sans-serif; font-size: 24px;">
+                            <span id="bal" class="bal <?=((int)$rowu->hide_balance == 0?'':'d-none')?>"><?=number_format(round(((float)$rowu->balance * (float)$rate),2),2)?></span>
+                            <span id="balx" class="balx <?=((int)$rowu->hide_balance == 0?'d-none':'')?>" style="font-size: 16px; position: relative; top: -5px;"><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i></span> 
+                            <span class="text-muted font-weight-normal"><?=$currency_code?></span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="col-12">
+                      <div class="row">
+                        <div class="col-6">
+                          <h5>
+                            Active Loan
+                          </h5>
+
+                          <div class="small-box pl-2 pr-2" style="background-color: #edddeb; color: #2e182c;">
+                            <div class="inner">
+                              <div class="" style="text-overflow: hidden; white-space: nowrap;">
+                                <span class="fa-stack fa-sm">
+                                  <i class="far fa-circle fa-stack-2x"></i>
+                                  <i class="fas fa-hand-holding-usd fa-stack-1x" style="font-size: 14px;"></i>
+                                </span>
+                                <span><?=($loan_found > 0?$loan->rate_type:'NO LOAN')?></span>
+                              </div>
+
+                              <div class="justify-content-start align-items-center lead pl-2" style="letter-spacing: -1.3px; font-family: sans-serif; font-size: 24px;">
+                                +<?php if($loan_found > 0){?>
+                                  <span id="bal" class="bal <?=((int)$rowu->hide_balance == 0?'':'d-none')?>"><?=number_format(round(((float)$loan->principal * (float)$rate),2),2)?></span>
+                                <?php }else{?>
+                                  <span id="bal" class="bal <?=((int)$rowu->hide_balance == 0?'':'d-none')?>"><?=number_format('0',2)?></span>
+                                <?php }?>
+                                <span id="balx" class="balx <?=((int)$rowu->hide_balance == 0?'d-none':'')?>" style="font-size: 16px; position: relative; top: -5px;"><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i><i class="fas fa-asterisk"></i></span> 
+                                <span class="text-muted font-weight-normal"><?=$currency_code?></span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="col-6">
+                          <h5>
+                            Payment Requests
+                            <a href="./transfer" class="float-right font-weight-bold" style="font-size: 16px;">Pay Bills</a>
+                          </h5>
+
+                          <div class="small-box pl-2 pr-2" style="background-color: #edddeb; color: #2e182c;">
+                            <div class="inner">
+                              <div class="" style="text-overflow: hidden; white-space: nowrap;">
+                                <span class="fa-stack fa-sm">
+                                  <i class="far fa-circle fa-stack-2x"></i>
+                                  <i class="fas fa-comment-dollar fa-stack-1x" style="font-size: 14px;"></i>
+                                </span>
+                                <span>PENDING</span>
+                              </div>
+
+                              <div class="justify-content-start align-items-center lead pl-2" style="letter-spacing: -1.3px; font-family: sans-serif; font-size: 24px;">
+                                <?=$requ?>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row">
+                <div class="col-md-12">
+                  <div class="card">
+                    <div class="card-header">
+                      <h3 class="card-title font-weight-bold">Recent Transaction Activities</h3>
+
+                      <div class="card-tools">
+                        <a href="./transaction-logs" class="mr-3">See All <i class="fa fa-caret-right"></i></a>
+                        <button type="button" class="btn btn-tool" data-card-widget="collapse">
+                          <i class="fas fa-minus"></i>
+                        </button>
+                        <button type="button" class="btn btn-tool" data-card-widget="maximize" data-role="button">
+                          <i class="fas fa-expand"></i>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="card-body p-0">
+                      <div class="d-md-flex">
+                        <div class="p-1 flex-fill" style="overflow: hidden">
+                          <div style="height: 425px; overflow: auto;">
+                            <div class="card-body text-sm">
+
+                              <!-- The time line -->
+                              <div class="timeline">
+
+                              <?php $j=1; $profits=0; $credit=0; $debit=0;
+                                $sqln=$cons->query("SELECT DISTINCT(DATE(created_at)) AS cdate  FROM transactions WHERE userid='$rowu->userid' ORDER BY id DESC LIMIT 2");
+
+                                $chargef=0;
+                                while($ron=$sqln->fetch_object()){
+                                ?>
+                                  <!-- timeline time label -->
+                                  <div class="time-label">
+                                    <span class="bg-secondary">AS AT <?=date('F jS, Y', strtotime($ron->cdate))?></span>
+                                  </div>
+                                  <!-- /.timeline-label -->
+                                <?php
+                                  $sqlt=$cons->query("SELECT transactions.*, 
+                                      (SELECT fullname FROM users WHERE userid=transactions.userid LIMIT 1) AS sender, 
+                                      (SELECT phone FROM users WHERE userid=transactions.userid LIMIT 1) AS phone, 
+                                      (SELECT phone FROM users WHERE userid=transactions.receiver_userid LIMIT 1) AS phone2, 
+                                      (SELECT currency_code FROM currencies WHERE id=transactions.currency) AS curcode, 
+                                      (SELECT currency_symbol FROM currencies WHERE id=transactions.currency) AS cursymbol 
+                                    FROM transactions WHERE userid='$rowu->userid' 
+                                    ORDER BY id DESC
+                                  ");
+
+                                  while($rot=$sqlt->fetch_object()){
+                                    $receipt=false; $heading='';
+                                    ///////////TRANSFERS
+                                    if((int)$rot->transaction_type == 1 && (int)$rot->operation_type == 2){ ////DEBITS
+                                      $color="text-danger";
+                                      $sign='-';
+                                      $icon='bg-danger';
+                                      $sta='<span class="ion ion-arrow-swap text-lg"></span>';
+                                      $title='Transfer of funds';
+                                      $heading='FUND TRANSFER';
+                                      $receipt=true;
+                                      //$debit += (float)$rot->amount;
+                                      //$profits += (float)$rot->charges;
+                                      //$chargef = (float)$rot->charges;
+                                    }
+                                    elseif((int)$rot->transaction_type == 1 && (int)$rot->operation_type == 1){ ////CREDIT
+                                      $color="text-success";
+                                      $sign='+';
+                                      $icon='bg-success';
+                                      $sta='<span class="ion ion-arrow-swap text-lg"></span>';
+                                      $title='Credit of funds';
+                                      $heading='FUND DEPOSIT';
+                                      //$credit += (float)$rot->amount;
+                                    }
+                                    //////////////////////DEPOSITS
+                                    elseif((int)$rot->transaction_type == 2 && (int)$rot->operation_type == 1){
+                                      $color="text-success";
+                                      $sign='+';
+                                      $icon='bg-success';
+                                      $sta='<span class="ion ion-arrow-graph-down-right text-lg"></span>';
+                                      $title='Deposit of funds';
+                                      $heading='FUND DEPOSIT';
+                                      //$credit += (float)$rot->amount;
+                                      //$profits += (float)$rot->charges;
+                                    }
+                                    elseif((int)$rot->transaction_type == 2 && (int)$rot->operation_type == 3){
+                                      $color="text-danger";
+                                      $sign='-';
+                                      $icon='bg-danger';
+                                      $sta='<span class="ion ion-arrow-graph-up-right text-lg"></span>';
+                                      $title='Deposit of funds';
+                                      $heading='FUND REQUEST';
+                                      //$credit += (float)$rot->amount;
+                                      //$profits += (float)$rot->charges;
+                                    }
+                                    ///////////////////FUND REQUESTS
+                                    elseif((int)$rot->transaction_type == 3 && (int)$rot->operation_type == 1){ /////APPROVAL
+                                        $color="text-success";
+                                        $sign='+';
+                                        $icon='bg-success';
+                                        $sta='<span class="ion ion-arrow-graph-up-left text-lg"></span>';
+                                        $title='Deposit of funds from Request';
+                                        $heading='REQUEST DEPOSIT';
+                                        //$credit += (float)$rot->amount;
+                                        //$chargef = (float)$rot->charges;
+                                    }
+                                    elseif((int)$rot->transaction_type == 3 && (int)$rot->operation_type == 2){////////SENTS/REQUEST
+                                      $color="text-danger";
+                                      $sign='-';
+                                      $icon='bg-danger';
+                                      $sta='<span class="ion ion-arrow-graph-up-right text-lg"></span>';
+                                      $title='Request of funds';
+                                      $heading='FUND REQUEST';
+                                      //$debit += (float)$rot->amount;
+                                      //$profits += (float)$rot->charges;
+                                      //$chargef = (float)$rot->charges;
+                                    }
+                                    elseif((int)$rot->transaction_type == 4 && (int)$rot->operation_type == 2){////////SENTS/REQUEST
+                                      $color="text-danger";
+                                      $sign='-';
+                                      $icon='bg-danger';
+                                      $sta='<span class="ion ion-arrow-graph-up-right text-lg"></span>';
+                                      $title='Request of funds';
+                                      $heading='BILL PAYMENT';
+                                      //$debit += (float)$rot->amount;
+                                      //$profits += (float)$rot->charges;
+                                      //$chargef = (float)$rot->charges;
+                                    }
+                                    else{
+                                        $color="text-secondary";
+                                        $sign='';
+                                        $icon='bg-secondary';
+                                        $sta='<span class="ion ion-contrast text-lg"></span>';
+                                        $title='Other Transactions';
+                                        $heading='';
+                                        //$debit += 0;
+                                    }
+
+
+                                    if((int)$rot->operation_type == 1){
+                                      $type="Credit";
+                                    }
+                                    else{
+                                      $type="Debit";
+                                    }
+
+
+                                    if((int)$rot->status == 1){
+                                      $status='Completed';
+                                    }
+                                    elseif((int)$rot->status == 2){
+                                      $status='Declined';
+                                    }
+                                    else{
+                                      $color="text-primary";
+                                      $status='Pending';
+                                    }
+                                  ?>
+
+                                    <div class="<?=$color?>">
+                                      <i class="fas fa-clock <?=$icon?>"></i>
+                                      <div class="timeline-item">
+                                        <span class="time"><i class="fas fa-clock"></i> <?=date('h:i:sA', strtotime($rot->created_at))?></span>
+                                        <h3 class="timeline-header <?=$color?> font-weight-bold">
+                                          <?=$sta.' '.$title?>
+                                        </h3>
+
+                                        <div class="timeline-body">
+                                          <?=str_replace(' | ', '<br>', $rot->description)?>
+                                        </div>
+
+                                        <?php if($receipt){?>
+                                          <div class="timeline-footer">
+                                            <a href="javascript: void();" class="btn btn-primary btn-sm" onclick="javascript: window.open('./print-receipt.php?trx=<?=$rot->refno?>&token=<?=md5($rowu->id)?>', 'Transfer Receipt', 'width=500;height=500;screenY=100;screenX=50;resizable=no;menubar=no');">Print Receipt<i class="fas fa-print ml-2"></i></a>
+                                          </div>
+                                        <?php }?>
+                                      </div>
+                                    </div>
+                                  <?php 
+                                    $j++; 
+                                  }
+                                ?>
+                                <?php 
+                                }
+                                ?>
+                                <div>
+                                  <i class="fas fa-circle bg-gray"></i>
+                                </div>
+                              </div>
+                                  
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row mb-5">
+                <div class="col-md-12">
+                  <div class="card">
+                    <div class="card-header">
+                      <h5 class="card-title font-weight-bold">Monthly Report</h5>
+
+                      <div class="card-tools">
+                        <button type="button" class="btn btn-tool" data-card-widget="collapse">
+                          <i class="fas fa-minus"></i>
+                        </button>
+                        <button type="button" class="btn btn-tool" data-card-widget="maximize" data-role="button">
+                          <i class="fas fa-expand"></i>
+                        </button>
+                      </div>
+                    </div>
+                    <!-- /.card-header -->
+                    <div class="card-body">
+                      <div class="row">
+                        <div class="col-md-12">
+                          <p class="text-center">
+                            <strong>Year: <?=date('Y')?></strong>
+                          </p>
+
+                          <div class="chart">
+                            <!-- Sales Chart Canvas -->
+                            <canvas id="areaChart" height="380" style="height: 380px;"></canvas>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="card-footer">
+                      <div class="row">
+                        <div class="col-sm-6 col-6">
+                          <div class="description-block border-right">
+                            <h5 class="description-header">
+                              <i class="fas fa-caret-down text-success"></i> <?=$currency_code.number_format(array_sum($income),2)?>
+                            </h5>
+                            <span class="description-text">TOTAL CREDITED</span>
+                          </div>
+                        </div>
+
+                        <div class="col-sm-6 col-6">
+                          <div class="description-block">
+                            <h5 class="description-header">
+                              <i class="fas fa-caret-up text-danger"></i> <?=$currency_code.number_format(array_sum($outcome),2)?>
+                            </h5>
+                            <span class="description-text">TOTAL DEBITS</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </section>
+      <?php 
+      }
+      ?>
+    </div>
+  <?php }else{
+    include_once($req.'.php');
+  }?>
+
+
+  <footer class="main-footer">
+    <strong>Copyright &copy; 2021-2023 </strong>
+    All rights reserved.
+    <div class="float-right d-none d-sm-inline-block">
+      <b>Version</b> 3.2.0
+    </div>
+  </footer>
+
+  <!-- Control Sidebar -->
+  <aside class="control-sidebar control-sidebar-dark"></aside>
+  <!-- /.control-sidebar -->
+</div>
+<!-- ./wrapper -->
+
+<!-- Select2 -->
+<script src="../assets/js/select2.full.min.js"></script>
+<!-- ChartJS -->
+<script src="../assets/js/Chart.min.js"></script>
+<!-- Sparkline -->
+<script src="../assets/js/sparkline.js"></script>
+<!-- daterangepicker -->
+<script src="../assets/js/moment.min.js"></script>
+<script src="../assets/js/jquery.inputmask.min.js"></script>
+<script src="../assets/js/daterangepicker.js"></script>
+<!-- Tempusdominus Bootstrap 4 -->
+<script src="../assets/js/tempusdominus-bootstrap-4.min.js"></script>
+
+<script src="../assets/js/jquery.dataTables.min.js"></script>
+<script src="../assets/js/dataTables.bootstrap4.min.js"></script>
+<script src="../assets/js/dataTables.responsive.min.js"></script>
+<script src="../assets/js/responsive.bootstrap4.min.js"></script>
+<script src="../assets/js/dataTables.buttons.min.js"></script>
+<script src="../assets/js/buttons.bootstrap4.min.js"></script>
+
+<script src="../assets/js/buttons.html5.min.js"></script>
+<script src="../assets/js/buttons.print.min.js"></script>
+<script src="../assets/js/buttons.colVis.min.js"></script>
+
+<script src="../assets/js/jszip/jszip.min.js"></script>
+<script src="../assets/js/pdfmake/pdfmake.min.js"></script>
+<script src="../assets/js/pdfmake/vfs_fonts.js"></script>
+
+<!-- data table JS
+============================================ -->
+<!-- <script src="../assets/js/bootstrap-table.js"></script>
+<script src="../assets/js/tableExport.js"></script>
+<script src="../assets/js/data-table-active.js"></script>
+<script src="../assets/js/bootstrap-table-editable.js"></script>
+<script src="../assets/js/bootstrap-editable.js"></script>
+<script src="../assets/js/bootstrap-table-resizable.js"></script>
+<script src="../assets/js/colResizable-1.5.source.js"></script>
+<script src="../assets/js/bootstrap-table-export.js"></script> -->
+
+
+<!-- Summernote -->
+<script src="../assets/js/summernote/summernote-bs4.min.js"></script>
+<!-- overlayScrollbars -->
+<script src="../assets/js/jquery.overlayScrollbars.min.js"></script>
+
+<script src="../assets/js/bootstrap-iconpicker.bundle.min.js"></script>
+
+<!-- NUMBER ONLY -->
+<script src="../assets/js/jquery.numberonly.min.js"></script>
+
+<!-- AdminLTE App -->
+<script src="../assets/js/adminlte.js"></script>
+<!-- AdminLTE for demo purposes
+<script src="dist/js/demo.js"></script> -->
+<!-- AdminLTE dashboard demo (This is only for demo purposes)
+<script src="dist/js/pages/dashboard.js"></script> -->
+
+<script type="text/javascript">
+$(document).ready(function(e){
+  "use strict";
+
+  $('.amt').ForceNumericOnly();
+  //$('.pin').ForceNumericOnly();
+  $('.textarea').summernote();
+
+  $('.select2bs4').select2({
+      theme: 'bootstrap4'
+  });
+
+  $('.iconPicker').iconpicker().on('change', function (e) {
+      $(this).parent().siblings('.icon').val('<i class="'+ e.icon +'"></i>');
+  });
+
+  /*function notify(status,message) {
+      iziToast[status]({
+          message: message,
+          position: "topRight"
+      });
+  }*/
+
+  $('#hide-show').change(function(){
+    var status = 0;
+    var user=$('#__token').val();
+
+    if(this.checked){
+      $('#lblhide-show').html('SHOW');
+      $('.bal').addClass('d-none');
+      $('.balx').removeClass('d-none');
+      status=1;
+    }
+    else{
+      $('#lblhide-show').html('HIDE');
+      $('.balx').addClass('d-none');
+      $('.bal').removeClass('d-none');
+      status = 0;
+    }
+
+    $.ajax({
+      url: 'hideshow-balance.php',
+      type: 'POST',
+      dataType: 'json',
+      data: {'usernn': user, 'status': status},
+      success: function(res){}
+    });
+  });
+
+  $("#tabxTable").DataTable({
+    "responsive": true, 
+    "lengthChange": false,
+    "bPaginate": false, 
+    "autoWidth": false,
+    "bInfo": false,
+     "language": {
+        "sSearchPlaceholder": "Search",
+        "search": "",
+        "infoEmpty": "No records to show"
+     },
+     "columnDefs": [{
+      "orderable": false, "targets": 0
+     }],
+    "buttons": ["copy", "csv", "excel", "pdf", "print", "colvis"]
+  }).buttons().container().appendTo('#tabxTable_wrapper .col-md-6:eq(0)');
+
+
+
+  ///////////////////////Table settings
+  $('#tTable').dataTable( {
+    "responsive": false, 
+    "bPaginate": false,
+    "bInfo": false,
+    "autoWidth": true,
+     "language": {
+        "sSearchPlaceholder": "Search",
+        "search": "",
+        "infoEmpty": "No records to show"
+     },
+     "columnDefs": [{
+      "orderable": false, "targets": 0
+     }]
+   } );
+
+
+
+  $('#btn-pdate').daterangepicker(
+    {
+      //singleDatePicker: true,
+      showDropdowns: true,
+      drops: 'auto',
+      opens: 'right',
+      minYear: 1940
+    },
+    function (start, end) {
+      $('#pdate').val(start.format('YYYY/MM/DD') + ' - ' + end.format('YYYY/MM/DD'));
+    }
+  );
+
+  $(' #pdate').click(function(){
+    $('#btn-pdate').trigger('click');
+  });
+
+  $('#btn-dob').daterangepicker(
+    {
+      singleDatePicker: true,
+      showDropdowns: true,
+      drops: 'auto',
+      opens: 'left',
+      minYear: 1940
+    },
+    function (start, end) {
+      $('#dob').val(start.format('YYYY-MM-DD'));
+    }
+  );
+
+
+    //--------------
+    //- AREA CHART -
+    //--------------
+
+    // Get context with jQuery - using jQuery's .get() method.
+    var areaChartCanvas = $('#areaChart').get(0).getContext('2d')
+
+    var areaChartData = {
+      labels  : <?=json_encode($label)?>, //['January', 'February', 'March', 'April', 'May', 'June', 'July'],
+      datasets: [
+        {
+          label               : 'Credits',
+          backgroundColor     : 'rgba(6,141,8, 0.3)',
+          borderColor         : 'rgba(6,141,8, 1)',
+          pointRadius          : false,
+          pointColor          : '#3b8bba',
+          pointStrokeColor    : 'rgba(6,141,8,1)',
+          pointHighlightFill  : '#fff',
+          pointHighlightStroke: 'rgba(6,141,8,1)',
+          data                : <?=json_encode($income)?> //[28, 48, 40, 19, 86, 27, 90]
+        },
+        {
+          label               : 'Debits',
+          backgroundColor     : 'rgba(210, 14, 22, 0.15)',
+          borderColor         : 'rgba(210, 14, 22, 1)',
+          pointRadius         : true,
+          pointColor          : 'rgba(210, 0, 0, 1)',
+          pointStrokeColor    : '#000099',
+          pointHighlightFill  : '#fff',
+          pointHighlightStroke: 'rgba(220,20,20,0.61)',
+          data                : <?=json_encode($outcome)?> //[65, 59, 80, 81, 56, 55, 40]
+        },
+      ]
+    }
+
+    var areaChartOptions = {
+      maintainAspectRatio : false,
+      responsive : true,
+      legend: {
+        display: true
+      },
+      scales: {
+        xAxes: [{
+          gridLines : {
+            display : true,
+          }
+        }],
+        yAxes: [{
+          gridLines : {
+            display : true,
+          }
+        }]
+      }
+    }
+
+    // This will get the first returned node in the jQuery collection.
+    new Chart(areaChartCanvas, {
+      type: 'line',
+      data: areaChartData,
+      options: areaChartOptions
+    })
+
+
+
+});
+</script>
+</body>
+</html>
+
+<?php 
+}
+?>
